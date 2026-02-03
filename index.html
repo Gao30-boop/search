@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>座位在线查询</title>
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'PingFang SC', sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); width: 100%; max-width: 450px; }
+        h2 { text-align: center; color: #1a1a1a; margin-bottom: 20px; }
+        .search-box { display: flex; gap: 10px; margin-bottom: 20px; }
+        input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 16px; }
+        button { padding: 12px 20px; background: #007AFF; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        .result-item { padding: 15px; border-bottom: 1px solid #eee; }
+        .name-id { font-weight: bold; color: #007AFF; }
+        #loadingText { text-align: center; color: #666; font-size: 0.9em; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>座位在线查询</h2>
+    <div id="loadingText">正在同步最新座位数据...</div>
+    <div class="search-box">
+        <input type="text" id="nameInput" placeholder="输入姓名查询" onkeypress="if(event.keyCode==13) searchSeat()">
+        <button onclick="searchSeat()">查询</button>
+    </div>
+    <div id="resultArea"></div>
+</div>
+
+<script>
+    let seatData = [];
+
+    // 【核心修改】网页打开时，自动下载同目录下的 data.xlsx
+    window.onload = function() {
+        fetch('./data.xlsx')
+            .then(res => res.arrayBuffer())
+            .then(ab => {
+                const workbook = XLSX.read(ab, { type: 'array' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                seatData = XLSX.utils.sheet_to_json(firstSheet);
+                document.getElementById('loadingText').innerText = "✅ 数据已同步，可直接查询";
+                document.getElementById('loadingText').style.color = "green";
+            })
+            .catch(err => {
+                document.getElementById('loadingText').innerText = "❌ 数据加载失败，请检查文件是否存在";
+                document.getElementById('loadingText').style.color = "red";
+            });
+    };
+
+    function searchSeat() {
+        const input = document.getElementById('nameInput').value.trim();
+        const resultArea = document.getElementById('resultArea');
+        resultArea.innerHTML = '';
+
+        if (!input) return;
+
+        const results = seatData.filter(item => 
+            String(item.姓名 || item.name || '').trim() === input
+        );
+
+        if (results.length > 0) {
+            results.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'result-item';
+                div.innerHTML = `
+                    <div class="name-id">${item.姓名} (编号: ${item.编号 || '无'})</div>
+                    <div>📍 座位号：${item.座位号}</div>
+                `;
+                resultArea.appendChild(div);
+            });
+        } else {
+            resultArea.innerHTML = '<p style="color:#999;text-align:center;">未找到信息</p >';
+        }
+    }
+</script>
+</body>
+</html>
